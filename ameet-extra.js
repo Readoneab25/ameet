@@ -84,3 +84,7 @@ async function counts() {
 }
 if (admin) { counts(); setInterval(counts, 20000); addEventListener('hashchange', () => setTimeout(counts, 500)); }
 })();
+document.head.insertAdjacentHTML('beforeend', `
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<style>.logo::before{content:"";display:inline-block;width:28px;height:28px;margin-right:8px;
+vertical-align:-4px;background:url(/logo.svg) center/contain}</style>`);
