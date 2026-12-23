@@ -88,3 +88,7 @@ document.head.insertAdjacentHTML('beforeend', `
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <style>.logo::before{content:"";display:inline-block;width:28px;height:28px;margin-right:8px;
 vertical-align:-4px;background:url(/logo.svg) center/contain}</style>`);
+document.head.insertAdjacentHTML('beforeend', `<style>
+header .logo{flex-shrink:0;white-space:nowrap}
+header #q{flex:0 1 230px;width:0;min-width:0;margin-left:auto;padding:8px 12px}
+</style>`);
