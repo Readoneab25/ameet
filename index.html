@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Ameet</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#f6f6f4;color:#222}
+header{background:#14532d;color:#fff;padding:14px;display:flex;justify-content:space-between}
+main{padding:12px;max-width:900px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.card{background:#fff;border-radius:10px;padding:10px}
+img{width:100%;border-radius:8px}
+button,select,input,textarea{font:inherit;padding:9px;margin:4px 0;border-radius:6px;border:1px solid #bbb}
+button{background:#14532d;color:#fff;cursor:pointer}
+input,textarea{width:100%;box-sizing:border-box}
+</style></head><body>
+<header><b onclick="home()">Ameet</b><button onclick="cartView()">Cart (<span id="n">0</span>)</button></header>
+<main id="app">Loading...</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SUPABASE_URL='https://mdpbeersvlfngfbdgbby.supabase.co', SUPABASE_KEY='sb_publishable_U0aWUuf_EtICBJE5RQSA4w_HE05fbtB';
+const WHATSAPP='2348000000000'; // your business number, no + sign
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const device=localStorage.device||(localStorage.device=crypto.randomUUID());
+let products=[], cart=JSON.parse(localStorage.cart||'[]');
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const money=v=>'₦'+Number(v).toLocaleString();
+const pic=p=>p.images?.[0]?'<img src="'+esc(p.images[0])+'" alt="">':'';
+const available=p=>p.in_stock&&p.stock>0;
+function save(){localStorage.cart=JSON.stringify(cart);$('n').textContent=cart.reduce((a,c)=>a+c.qty,0)}
+
+function home(){
+  history.replaceState(0,'','/');
+  $('app').innerHTML='<input id="q" placeholder="Search products" oninput="list()"><select id="cat" onchange="list()"><option value="">All categories</option>'+["Kitchen Appliances","Baking and Catering","Men's Clothing","Women's Clothing","Groceries and Provisions"].map(c=>'<option>'+c+'</option>').join('')+'</select><div class="grid" id="grid"></div>';
+  list();
+}
+function list(){
+  const q=$('q').value.toLowerCase(), c=$('cat').value;
+  $('grid').innerHTML=products.filter(p=>(!c||p.category===c)&&p.name.toLowerCase().includes(q))
+  .map(p=>'<div class="card" onclick="view(\''+p.code+'\')">'+pic(p)+'<b>'+esc(p.name)+'</b><div>'+money(p.price)+'</div><small>'+(available(p)?'In stock':'Out of stock')+'</small></div>').join('')||'No products yet';
+}
+async function view(code){
+  const p=products.find(x=>x.code===code); if(!p)return home();
+  history.replaceState(0,'','/?p='+code);
+  const [a,b]=await Promise.all([
+    db.from('reviews').select('id,name,rating,comment,status').eq('product_id',p.id).eq('status','approved'),
+    db.rpc('my_reviews',{p_product:p.id,p_device:device})]);
+  const all=new Map([...(a.data||[]),...(b.data||[])].map(r=>[r.id,r]));
+  $('app').innerHTML='<div class="card">'+(p.images||[]).map(u=>'<img src="'+esc(u)+'" alt="">').join('')+
+  '<h2>'+esc(p.name)+'</h2><p>'+money(p.price)+' · ID: '+p.code+'</p><p>'+esc(p.description)+'</p>'+
+  (available(p)?'<button onclick="add(\''+p.id+'\')">Add to cart</button>':'<b>Out of stock</b>')+
+  '<button onclick="like(\''+p.id+'\',\''+code+'\')">♥ '+p.likes+'</button>'+
+  '<button onclick="share(\''+code+'\')">Share</button><h3>Reviews</h3>'+
+  ([...all.values()].map(r=>'<p><b>'+esc(r.name)+'</b> '+'★'.repeat(r.rating)+'<br>'+esc(r.comment)+(r.status!=='approved'?'<br><small>Not yet public</small>':'')+'</p>').join('')||'No reviews yet')+
+  '<input id="rn" placeholder="Your name" maxlength="60"><select id="rr">'+[5,4,3,2,1].map(x=>'<option value="'+x+'">'+x+' stars</option>').join('')+'</select>'+
+  '<textarea id="rc" placeholder="Your review" maxlength="1000"></textarea><button onclick="review(\''+p.id+'\',\''+code+'\')">Send review</button></div>';
+}
+async function review(id,code){
+  const {error}=await db.from('reviews').insert({product_id:id,device_id:device,
+    name:$('rn').value.trim(),rating:+$('rr').value,comment:$('rc').value.trim()});
+  error?alert('Enter your name and review'):view(code);
+}
+async function like(id,code){await db.rpc('like_product',{p_product:id,p_device:device});await load();view(code)}
+function share(code){
+  const p=products.find(x=>x.code===code), url=location.origin+'/p/'+code;
+  const text=p.name+' - '+money(p.price);
+  navigator.share?navigator.share({title:text,text,url}).catch(()=>{})
+  :location.href='https://wa.me/?text='+encodeURIComponent(text+' '+url);
+}
+function add(id){const c=cart.find(x=>x.id===id);c?c.qty++:cart.push({id,qty:1});save();alert('Added to cart')}
+function remove(id){cart=cart.filter(x=>x.id!==id);save();cartView()}
+function cartView(){
+  let t=0;
+  const rows=cart.map(c=>{const p=products.find(x=>x.id===c.id);if(!p)return'';t+=p.price*c.qty;
+    return '<p>'+esc(p.name)+' × '+c.qty+' <button onclick="remove(\''+c.id+'\')">Remove</button></p>'}).join('');
+  $('app').innerHTML=rows?'<div class="card">'+rows+'<b>Total: '+money(t)+'</b><br><button onclick="order()">Order on WhatsApp</button></div>':'Your cart is empty';
+}
+async function order(){
+  const {data,error}=await db.rpc('place_order',{p_items:cart,p_device:device});
+  if(error)return alert(error.message);
+  let msg='Hello Ameet, I want to order (Order #'+data+'):\n';
+  cart.forEach(c=>{const p=products.find(x=>x.id===c.id);
+    msg+='- '+p.name+' (ID '+p.code+') x'+c.qty+' = '+money(p.price*c.qty)+'\n'+location.origin+'/p/'+p.code+'\n'});
+  cart=[];save();
+  location.href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(msg);
+}
+async function load(){
+  const {data,error}=await db.from('products').select('*').order('created_at',{ascending:false});
+  if(error)$('app').textContent=error.message;
+  products=data||[];
+}
+load().then(()=>{save();const c=new URLSearchParams(location.search).get('p');c?view(c):home();
+  db.from('visits').insert({device_id:device}).then()});
+</script></body></html>
