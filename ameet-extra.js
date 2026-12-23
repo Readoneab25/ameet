@@ -11,6 +11,7 @@ input,textarea{-webkit-user-select:text;user-select:text;cursor:text}
 #load b:nth-child(2){animation-delay:.1s}#load b:nth-child(3){animation-delay:.2s}
 #load b:nth-child(4){animation-delay:.3s}#load b:nth-child(5){animation-delay:.4s}
 @keyframes wave{40%{color:#d71921;transform:translateY(-14px)}}
+.chart i{max-width:40px}
 .red{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:99px;background:#d71921;color:#fff;font-size:12px;text-align:center}
 .av{display:inline-flex;vertical-align:middle;width:32px;height:32px;border-radius:50%;margin-right:8px;align-items:center;justify-content:center}
 @media(prefers-color-scheme:dark){
