@@ -1,1 +1,0 @@
-{ "rewrites": [{ "source": "/p/:code", "destination": "/api/p?code=:code" }] }
