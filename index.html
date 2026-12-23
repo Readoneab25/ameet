@@ -1,95 +1,156 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Ameet</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Ameet</title>
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&display=swap" rel="stylesheet">
 <style>
-body{font-family:system-ui,sans-serif;margin:0;background:#f6f6f4;color:#222}
-header{background:#14532d;color:#fff;padding:14px;display:flex;justify-content:space-between}
-main{padding:12px;max-width:900px;margin:auto}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
-.card{background:#fff;border-radius:10px;padding:10px}
-img{width:100%;border-radius:8px}
-button,select,input,textarea{font:inherit;padding:9px;margin:4px 0;border-radius:6px;border:1px solid #bbb}
-button{background:#14532d;color:#fff;cursor:pointer}
-input,textarea{width:100%;box-sizing:border-box}
-</style>
-<link rel="stylesheet" href="/theme.css">
-</head><body>
-<header><b onclick="home()">Ameet</b><button onclick="cartView()">Cart (<span id="n">0</span>)</button></header>
-<main id="app">Loading...</main>
+:root{--red:#d71921;--line:#d6d6dc}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f2f7 radial-gradient(#d8d8de 1px,transparent 1px) 0 0/14px 14px;color:#000;font:15px/1.45 -apple-system,system-ui,sans-serif;padding-bottom:90px}
+.bar{position:fixed;left:0;right:0;z-index:5;background:#ffffffd9;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);display:flex;gap:8px;align-items:center;padding:10px 12px}
+header{top:0;border-bottom:1px solid var(--line);padding-top:calc(10px + env(safe-area-inset-top))!important}
+footer{bottom:0;border-top:1px solid var(--line);justify-content:space-around;padding-bottom:calc(10px + env(safe-area-inset-bottom))!important}
+.logo,h2,.price{font-family:Doto,monospace;font-weight:900}
+.logo{font-size:24px}
+main{max-width:960px;margin:auto;padding:calc(70px + env(safe-area-inset-top)) 10px 10px}
+button,input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:14px;padding:10px;background:#fff;color:#000}
+button{cursor:pointer;border-radius:99px}
+.dark{background:#000;color:#fff;border-color:#000}
+input,textarea,select{width:100%;margin:4px 0}
+#q{margin:0;border-radius:99px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px}
+.chips button{white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.card{background:#fff;border:1px solid #bfbfc7;border-radius:20px;padding:8px;overflow:hidden}
+.ph{width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px;background:#eee;display:block}
+.name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.price{font-size:19px}
+.meta{font-size:12px;color:#666}
+.acts{display:flex;justify-content:space-between;margin-top:6px}
+.acts button{width:40px;height:40px;padding:0;font-size:18px}
+.on{color:var(--red)}
+.slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px}
+.slides img{flex:0 0 100%;scroll-snap-align:center}
+#zoom{position:fixed;inset:0;background:#000;z-index:9;display:none;align-items:center;justify-content:center}
+#zoom img{max-width:100%;max-height:100%}
+#load{position:fixed;inset:0;z-index:10;background:#fffc;display:none;align-items:center;justify-content:center}
+#load b{font:900 44px Doto,monospace;animation:dot 1s infinite}
+#load b:nth-child(2){animation-delay:.1s}#load b:nth-child(3){animation-delay:.2s}
+#load b:nth-child(4){animation-delay:.3s}#load b:nth-child(5){animation-delay:.4s}
+@keyframes dot{40%{color:var(--red);transform:translateY(-14px)}}
+</style></head><body>
+<header class="bar"><button id="back" onclick="back()" aria-label="Back">‹</button><span class="logo" onclick="go('/')">Ameet</span>
+<input id="q" placeholder="Search Ameet" oninput="search()"></header>
+<main id="app"></main>
+<footer class="bar"><button onclick="go('/')">⌂ Home</button><button class="dark" onclick="go('/?cart')">Cart <span id="n">0</span></button></footer>
+<div id="zoom" onclick="back()"><img alt=""></div>
+<div id="load" role="status" aria-label="Loading"><b>A</b><b>M</b><b>E</b><b>E</b><b>T</b></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-const SUPABASE_URL='https://mdpbeersvlfngfbdgbby.supabase.co', SUPABASE_KEY='sb_publishable_U0aWUuf_EtICBJE5RQSA4w_HE05fbtB';
-const WHATSAPP='2348168646884'; // your business number, no + sign
-const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const db=supabase.createClient('https://mdpbeersvlfngfbdgbby.supabase.co','sb_publishable_U0aWUuf_EtICBJE5RQSA4w_HE05fbtB');
+const WHATSAPP='2348168646884';
 const device=localStorage.device||(localStorage.device=crypto.randomUUID());
-let products=[], cart=JSON.parse(localStorage.cart||'[]');
+let cart=JSON.parse(localStorage.cart||'[]'), liked=JSON.parse(localStorage.liked||'[]');
+let P={}, cats=[], cat=-1, shown=[], busyN=0, timer, ticket=0;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const money=v=>'₦'+Number(v).toLocaleString();
-const pic=p=>p.images?.[0]?'<img src="'+esc(p.images[0])+'" alt="">':'';
-const available=p=>p.in_stock&&p.stock>0;
-function save(){localStorage.cart=JSON.stringify(cart);$('n').textContent=cart.reduce((a,c)=>a+c.qty,0)}
-
-function home(){
-  history.replaceState(0,'','/');
-  $('app').innerHTML='<input id="q" placeholder="Search products" oninput="list()"><select id="cat" onchange="list()"><option value="">All categories</option>'+["Kitchen Appliances","Baking and Catering","Men's Clothing","Women's Clothing","Groceries and Provisions"].map(c=>'<option>'+c+'</option>').join('')+'</select><div class="grid" id="grid"></div>';
-  list();
+const ok=p=>p.in_stock&&p.stock>0;
+async function busy(q){
+  busyN++;$('load').style.display='flex';
+  try{const r=await q;if(r.error)alert(r.error.message);return r.data}
+  finally{if(!--busyN)$('load').style.display='none'}
 }
-function list(){
-  const q=$('q').value.toLowerCase(), c=$('cat').value;
-  $('grid').innerHTML=products.filter(p=>(!c||p.category===c)&&p.name.toLowerCase().includes(q))
-  .map(p=>'<div class="card" onclick="view(\''+p.code+'\')">'+pic(p)+'<b>'+esc(p.name)+'</b><div>'+money(p.price)+'</div><small>'+(available(p)?'In stock':'Out of stock')+'</small></div>').join('')||'No products yet';
+const keep=a=>(a||[]).map(p=>P[p.id]=p);
+function save(){localStorage.cart=JSON.stringify(cart);$('n').textContent=cart.reduce((a,c)=>a+c.qty,0)}
+function go(u){history.pushState({d:(history.state?.d||0)+1},'',u);render()}
+function back(){history.state?.d?history.back():go('/')}
+onpopstate=()=>render();
+const stars=p=>p.reviews_count?`★ ${p.rating} (${p.reviews_count})`:'☆ No rating';
+const acts=p=>`<div class="acts"><button class="${liked.includes(p.id)?'on':''}" aria-label="Like" onclick="like(event,'${p.id}')">♥</button>
+<button aria-label="Share" onclick="share(event,'${p.id}')">↗</button>
+<button class="dark" aria-label="Add to cart" onclick="add(event,'${p.id}')" ${ok(p)?'':'disabled'}>+</button></div>`;
+const card=p=>`<div class="card" onclick="go('/?p=${p.code}')"><img class="ph" loading="lazy" src="${esc(p.images?.[0]||'')}" alt="">
+<div class="name">${esc(p.name)}</div><div class="price">${money(p.price)}</div>
+<div class="meta">${stars(p)}<br>${p.views} viewed · ♥ ${p.likes}${ok(p)?'':' · Sold out'}</div>${acts(p)}</div>`;
+
+async function render(){
+  const u=new URLSearchParams(location.search), code=u.get('p');
+  $('zoom').style.display='none';
+  $('back').hidden=!location.search;
+  if(u.has('z')){const i=document.querySelectorAll('.slides img')[u.get('z')];
+    if(i){$('zoom').firstChild.src=i.src;$('zoom').style.display='flex';return}}
+  if(u.has('cart'))return cartView();
+  if(code)return view(code);
+  $('app').innerHTML=`<div class="chips">${['All',...cats].map((c,i)=>
+    `<button class="${cat===i-1?'dark':''}" onclick="cat=${i-1};render()">${esc(c)}</button>`).join('')}</div>
+    <div class="grid" id="grid"></div><p id="more"></p>`;
+  shown=[];load();
+}
+function search(){clearTimeout(timer);timer=setTimeout(()=>location.search?go('/'):render(),350)}
+async function load(){
+  const t=++ticket, from=shown.length;
+  let q=db.from('products').select('*').order('created_at',{ascending:false}).range(from,from+19);
+  if(cat>=0)q=q.eq('category',cats[cat]);
+  if($('q').value.trim())q=q.ilike('name','%'+$('q').value.trim()+'%');
+  const d=keep(await busy(q));
+  if(t!==ticket||!$('grid'))return;
+  shown.push(...d);
+  $('grid').innerHTML=shown.map(card).join('')||'No products found';
+  $('more').innerHTML=d.length===20?'<button onclick="load()">Load more</button>':'';
 }
 async function view(code){
-  const p=products.find(x=>x.code===code); if(!p)return home();
-  history.replaceState(0,'','/?p='+code);
-  const [a,b]=await Promise.all([
-    db.from('reviews').select('id,name,rating,comment,status').eq('product_id',p.id).eq('status','approved'),
-    db.rpc('my_reviews',{p_product:p.id,p_device:device})]);
-  const all=new Map([...(a.data||[]),...(b.data||[])].map(r=>[r.id,r]));
-  $('app').innerHTML='<div class="card">'+(p.images||[]).map(u=>'<img src="'+esc(u)+'" alt="">').join('')+
-  '<h2>'+esc(p.name)+'</h2><p>'+money(p.price)+' · ID: '+p.code+'</p><p>'+esc(p.description)+'</p>'+
-  (available(p)?'<button onclick="add(\''+p.id+'\')">Add to cart</button>':'<b>Out of stock</b>')+
-  '<button onclick="like(\''+p.id+'\',\''+code+'\')">♥ '+p.likes+'</button>'+
-  '<button onclick="share(\''+code+'\')">Share</button><h3>Reviews</h3>'+
-  ([...all.values()].map(r=>'<p><b>'+esc(r.name)+'</b> '+'★'.repeat(r.rating)+'<br>'+esc(r.comment)+(r.status!=='approved'?'<br><small>Not yet public</small>':'')+'</p>').join('')||'No reviews yet')+
-  '<input id="rn" placeholder="Your name" maxlength="60"><select id="rr">'+[5,4,3,2,1].map(x=>'<option value="'+x+'">'+x+' stars</option>').join('')+'</select>'+
-  '<textarea id="rc" placeholder="Your review" maxlength="1000"></textarea><button onclick="review(\''+p.id+'\',\''+code+'\')">Send review</button></div>';
+  const d=keep(await busy(db.from('products').select('*').eq('code',code)));
+  const p=d[0];if(!p){$('app').textContent='Product not found';return}
+  db.rpc('view_product',{p_product:p.id,p_device:device}).then();
+  const a=await busy(db.from('reviews').select('id,name,rating,comment,status').eq('product_id',p.id).eq('status','approved'));
+  const b=await busy(db.rpc('my_reviews',{p_product:p.id,p_device:device}));
+  const rs=[...new Map([...(a||[]),...(b||[])].map(r=>[r.id,r])).values()];
+  const rel=keep(await busy(db.from('products').select('*').eq('category',p.category).neq('id',p.id).limit(6)));
+  if(new URLSearchParams(location.search).get('p')!==code)return;
+  scrollTo(0,0);
+  $('app').innerHTML=`<div class="card"><div class="slides">${(p.images||[]).map((x,i)=>
+    `<img class="ph" src="${esc(x)}" alt="" onclick="go('/?p=${code}&z=${i}')">`).join('')}</div>
+  <h2>${esc(p.name)}</h2><div class="price">${money(p.price)}</div>
+  <p class="meta">${stars(p)} · ${p.views} viewed · ID ${p.code}</p><p>${esc(p.description)}</p>${acts(p)}</div>
+  <h2>Reviews</h2>${rs.map(r=>`<p class="card"><b>${esc(r.name)}</b> ${'★'.repeat(r.rating)}<br>${esc(r.comment)}
+  ${r.status==='approved'?'':'<br><span class="meta">Not yet public</span>'}</p>`).join('')||'<p>No reviews yet</p>'}
+  <input id="rn" placeholder="Your name" maxlength="60"><select id="rr">${[5,4,3,2,1].map(x=>`<option value="${x}">${x} stars</option>`).join('')}</select>
+  <textarea id="rc" placeholder="Your review" maxlength="1000"></textarea><button class="dark" onclick="review('${p.id}')">Send review</button>
+  <h2>You may also like</h2><div class="grid">${rel.map(card).join('')}</div>`;
 }
-async function review(id,code){
-  const {error}=await db.from('reviews').insert({product_id:id,device_id:device,
-    name:$('rn').value.trim(),rating:+$('rr').value,comment:$('rc').value.trim()});
-  error?alert('Enter your name and review'):view(code);
+async function review(id){
+  const row={product_id:id,device_id:device,name:$('rn').value.trim(),rating:+$('rr').value,comment:$('rc').value.trim()};
+  if(!row.name||!row.comment)return alert('Enter your name and review');
+  await busy(db.from('reviews').insert(row));render();
 }
-async function like(id,code){await db.rpc('like_product',{p_product:id,p_device:device});await load();view(code)}
-function share(code){
-  const p=products.find(x=>x.code===code), url=location.origin+'/p/'+code;
-  const text=p.name+' - '+money(p.price);
-  navigator.share?navigator.share({title:text,text,url}).catch(()=>{})
-  :location.href='https://wa.me/?text='+encodeURIComponent(text+' '+url);
+async function like(e,id){
+  e.stopPropagation();if(liked.includes(id))return;
+  const b=e.target;liked.push(id);localStorage.liked=JSON.stringify(liked);
+  b.classList.add('on');await db.rpc('like_product',{p_product:id,p_device:device});P[id].likes++;
 }
-function add(id){const c=cart.find(x=>x.id===id);c?c.qty++:cart.push({id,qty:1});save();alert('Added to cart')}
-function remove(id){cart=cart.filter(x=>x.id!==id);save();cartView()}
-function cartView(){
+function share(e,id){
+  e.stopPropagation();const p=P[id], url=location.origin+'/p/'+p.code, text=p.name+' - '+money(p.price);
+  navigator.share?navigator.share({text,url}).catch(()=>{}):location.href='https://wa.me/?text='+encodeURIComponent(text+' '+url);
+}
+function add(e,id){
+  e.stopPropagation();const c=cart.find(x=>x.id===id);c?c.qty++:cart.push({id,qty:1});save();
+  const b=e.target;b.textContent='✓';setTimeout(()=>b.textContent='+',800);
+}
+async function cartView(){
+  if(cart.length)keep(await busy(db.from('products').select('*').in('id',cart.map(c=>c.id))));
   let t=0;
-  const rows=cart.map(c=>{const p=products.find(x=>x.id===c.id);if(!p)return'';t+=p.price*c.qty;
-    return '<p>'+esc(p.name)+' × '+c.qty+' <button onclick="remove(\''+c.id+'\')">Remove</button></p>'}).join('');
-  $('app').innerHTML=rows?'<div class="card">'+rows+'<b>Total: '+money(t)+'</b><br><button onclick="order()">Order on WhatsApp</button></div>':'Your cart is empty';
+  const rows=cart.filter(c=>P[c.id]).map(c=>{const p=P[c.id];t+=p.price*c.qty;
+    return `<p>${esc(p.name)}<br>${money(p.price)} <button onclick="qty('${c.id}',-1)">−</button> ${c.qty}
+    <button onclick="qty('${c.id}',1)">+</button></p>`}).join('');
+  $('app').innerHTML=rows?`<div class="card">${rows}<div class="price">Total ${money(t)}</div>
+  <button class="dark" onclick="order()">Order on WhatsApp</button></div>`:'<p>Your cart is empty</p>';
 }
+function qty(id,n){const c=cart.find(x=>x.id===id);c.qty+=n;cart=cart.filter(x=>x.qty>0);save();cartView()}
 async function order(){
-  const {data,error}=await db.rpc('place_order',{p_items:cart,p_device:device});
-  if(error)return alert(error.message);
-  let msg='Hello Ameet, I want to order (Order #'+data+'):\n';
-  cart.forEach(c=>{const p=products.find(x=>x.id===c.id);
-    msg+='- '+p.name+' (ID '+p.code+') x'+c.qty+' = '+money(p.price*c.qty)+'\n'+location.origin+'/p/'+p.code+'\n'});
-  cart=[];save();
-  location.href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(msg);
+  const no=await busy(db.rpc('place_order',{p_items:cart,p_device:device}));if(!no)return;
+  let m=`Hello Ameet, I want to order (Order #${no}):\n`;
+  cart.forEach(c=>{const p=P[c.id];m+=`- ${p.name} (ID ${p.code}) x${c.qty}\n${location.origin}/p/${p.code}\n`});
+  cart=[];save();location.href=`https://wa.me/${WHATSAPP}?text=`+encodeURIComponent(m);
 }
-async function load(){
-  const {data,error}=await db.from('products').select('*').order('created_at',{ascending:false});
-  if(error)$('app').textContent=error.message;
-  products=data||[];
-}
-load().then(()=>{save();const c=new URLSearchParams(location.search).get('p');c?view(c):home();
-  db.from('visits').insert({device_id:device}).then()});
+(async()=>{save();cats=(await busy(db.from('categories').select('name').order('id'))||[]).map(c=>c.name);
+  render();db.from('visits').insert({device_id:device}).then()})();
 </script></body></html>
