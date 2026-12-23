@@ -1,0 +1,85 @@
+(() => {
+const admin = location.pathname.includes('ameet-office');
+if (admin) localStorage.staff = 1; // your own visits stop counting
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+:root{color-scheme:light dark}
+body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:default}
+button,button *,.card[onclick],.card[onclick] *,select,.slides img,.logo{cursor:pointer}
+input,textarea{-webkit-user-select:text;user-select:text;cursor:text}
+#load b{display:inline-block;font:900 44px Doto,monospace;animation:wave 1s infinite}
+#load b:nth-child(2){animation-delay:.1s}#load b:nth-child(3){animation-delay:.2s}
+#load b:nth-child(4){animation-delay:.3s}#load b:nth-child(5){animation-delay:.4s}
+@keyframes wave{40%{color:#d71921;transform:translateY(-14px)}}
+.red{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:99px;background:#d71921;color:#fff;font-size:12px;text-align:center}
+.av{display:inline-flex;vertical-align:middle;width:32px;height:32px;border-radius:50%;margin-right:8px;align-items:center;justify-content:center}
+@media(prefers-color-scheme:dark){
+body{background-color:#000;color:#f2f2f7;background-image:radial-gradient(#242428 1px,transparent 1px)}
+.bar{background:#111c;border-color:#333}
+.card,.box,dialog,input,select,textarea,button{background:#1c1c1e;color:#f2f2f7;border-color:#3a3a3c}
+.dark{background:#f2f2f7;color:#000}
+.meta{color:#aaa}.ph{background:#2c2c2e}#load{background:#000d}
+td,th{border-color:#333}.chart i{background:#f2f2f7}
+nav{background:#111}nav button{background:none;color:#fff}nav button.on{background:#fff;color:#000}}
+</style>`);
+
+['copy','cut','contextmenu','dragstart'].forEach(t => document.addEventListener(t, e => {
+  if (!e.target.closest?.('input,textarea')) e.preventDefault();
+}));
+
+const shareIcon = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>';
+const person = '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7z"/></svg>';
+const colors = ['#d71921','#0a84ff','#30a14e','#bf5af2','#ff9f0a','#00897b'];
+let c; // admin counts
+
+const q = s => document.querySelectorAll(s);
+function paint() {
+  const load = document.getElementById('load');
+  if (load && !load.querySelector('b')) load.innerHTML = '<b>A</b><b>M</b><b>E</b><b>E</b><b>T</b>';
+  q('button[aria-label="Share"]:not([data-i])').forEach(b => { b.dataset.i = 1; b.innerHTML = shareIcon; });
+  q('p.card:not([data-av])').forEach(p => {
+    p.dataset.av = 1;
+    const n = [...p.textContent].reduce((a, x) => a + x.charCodeAt(0), 0);
+    p.insertAdjacentHTML('afterbegin', `<span class="av" style="background:${colors[n % colors.length]}">${person}</span>`);
+  });
+  const n = document.getElementById('n');
+  if (n) { n.classList.add('red'); n.style.display = n.textContent === '0' ? 'none' : ''; }
+  if (!admin) return;
+
+  // fixes Add/Edit product and search: the names "form" and "list" clashed
+  q('[onclick],[onchange]').forEach(el => ['onclick','onchange'].forEach(a => {
+    const v = el.getAttribute(a), fixed = v?.replace(/(^|[^.\w])(form|list)\(/g, '$1window.$2(');
+    if (v !== fixed) el.setAttribute(a, fixed);
+  }));
+  if (!c) return;
+  const badge = { Orders: c.orders, Reviews: c.reviews, Products: c.out };
+  q('#nav button').forEach(b => {
+    const count = badge[b.firstChild.textContent];
+    if (count && !b.querySelector('.red')) b.insertAdjacentHTML('beforeend', `<span class="red">${count}</span>`);
+  });
+  const h = document.querySelector('#app h1');
+  if (h?.textContent === 'Dashboard' && !document.getElementById('alerts')) {
+    const rows = [[c.orders,'orders waiting for confirmation','orders'], [c.reviews,'reviews waiting for approval','reviews'],
+      [c.out,'products out of stock','products'], [c.low,'products with 5 units or fewer','products'],
+      [c.noimg,'products without a picture','products']].filter(r => r[0]);
+    h.insertAdjacentHTML('afterend', `<div class="box" id="alerts"><b>Needs attention</b>${rows.map(r =>
+      `<p><span class="red">${r[0]}</span> ${r[1]} <button onclick="location.hash='${r[2]}'">Open</button></p>`).join('') || '<p>All clear</p>'}</div>`);
+  }
+}
+new MutationObserver(paint).observe(document.body, { childList: true, subtree: true });
+paint();
+
+async function counts() {
+  if (!(await db.auth.getSession()).data.session) return;
+  const count = async (table, filter) => (await filter(db.from(table).select('*', { count: 'exact', head: true }))).count || 0;
+  const [orders, reviews, out, low, noimg] = await Promise.all([
+    count('orders', x => x.eq('status','pending')), count('reviews', x => x.eq('status','pending')),
+    count('products', x => x.or('stock.eq.0,in_stock.eq.false')),
+    count('products', x => x.gt('stock',0).lte('stock',5).eq('in_stock',true)),
+    count('products', x => x.eq('images','{}'))]);
+  c = { orders, reviews, out, low, noimg };
+  q('#nav .red, #alerts').forEach(e => e.remove());
+  paint();
+}
+if (admin) { counts(); setInterval(counts, 20000); addEventListener('hashchange', () => setTimeout(counts, 500)); }
+})();
