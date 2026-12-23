@@ -1,16 +1,33 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Ameet Office</title>
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@900&display=swap" rel="stylesheet">
 <style>
-body{font-family:system-ui,sans-serif;margin:0 auto;max-width:900px;padding:12px}
-input,select,textarea,button{font:inherit;padding:8px;margin:3px 0;border:1px solid #bbb;border-radius:6px}
-input,select,textarea{width:100%;box-sizing:border-box}
-button{background:#14532d;color:#fff}
-.box{border:1px solid #ddd;border-radius:8px;padding:10px;margin:8px 0;overflow-x:auto}
-td,th{padding:6px;text-align:left;border-bottom:1px solid #eee}
-</style>
-<link rel="stylesheet" href="/theme.css">
-</head><body><h2>Ameet Office</h2><nav id="nav"></nav><main id="app"></main>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f2f7;font:14px/1.45 -apple-system,system-ui,sans-serif;color:#000}
+nav{position:fixed;inset:0 auto 0 0;width:190px;background:#000;padding:16px 10px;display:flex;flex-direction:column;gap:4px}
+nav button{background:none;color:#fff;border:0;text-align:left}
+nav button.on{background:#fff;color:#000}
+main{margin-left:190px;padding:20px;max-width:1100px}
+h1,.logo,.stat b{font-family:Doto,monospace;font-weight:900}
+.logo{color:#fff;font-size:22px;padding:0 10px 12px}
+button,input,select,textarea{font:inherit;border:1px solid #ccc;border-radius:10px;padding:9px 12px;background:#fff;color:#000}
+button{cursor:pointer}.dark{background:#000;color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.box{background:#fff;border:1px solid #d6d6dc;border-radius:16px;padding:14px;margin-bottom:12px;overflow-x:auto}
+.stat b{display:block;font-size:26px}
+.chart{display:flex;align-items:flex-end;gap:3px;height:130px;margin-top:8px}
+.chart i{flex:1;background:#000;min-height:2px;border-radius:4px 4px 0 0}.chart i:last-child{background:#d71921}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #eee;text-align:left}
+td img{width:44px;height:44px;object-fit:cover;border-radius:8px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+dialog{width:min(480px,94vw);border:1px solid #ccc;border-radius:18px}
+dialog input,dialog select,dialog textarea{width:100%;margin:4px 0}
+#load{position:fixed;inset:0;z-index:9;background:#fffb;display:none;align-items:center;justify-content:center;font:900 40px Doto,monospace;animation:p .8s infinite alternate}
+@keyframes p{to{color:#d71921}}
+@media(max-width:700px){nav{position:static;width:auto;flex-direction:row;overflow-x:auto}.logo{display:none}main{margin:0;padding:12px}}
+</style></head><body>
+<nav id="nav" hidden></nav><main id="app"></main><dialog id="dlg"></dialog><div id="load">AMEET</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const db=supabase.createClient('https://mdpbeersvlfngfbdgbby.supabase.co','sb_publishable_U0aWUuf_EtICBJE5RQSA4w_HE05fbtB');
@@ -18,86 +35,124 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const money=v=>'₦'+Number(v).toLocaleString();
 const when=d=>d?new Date(d).toLocaleString():'';
-const box=h=>`<div class="box">${h}</div>`;
-const show=h=>$('app').innerHTML=h;
-let items=[], editing=null;
-async function run(q){const {data,error}=await q;if(error){alert(error.message);throw error}return data}
+const pages=['dashboard','products','categories','orders','reviews'];
+let f={q:'',cat:'',stock:'',page:0}, items=[], cats=[], editing, period='day', status='pending', find='', busy=0;
+async function run(q){
+  busy++;$('load').style.display='flex';
+  try{const r=await q;if(r.error){alert(r.error.code==='23503'?'This category still has products':r.error.message);throw r.error}return r}
+  finally{if(!--busy)$('load').style.display='none'}
+}
+const get=async q=>(await run(q)).data;
+const table=(head,rows)=>`<div class="box"><table><tr>${head.map(h=>`<th>${h}`).join('')}</tr>${rows.join('')||'<tr><td>Nothing here yet'}</table></div>`;
+const chart=(title,rows,key,label)=>`<div class="box"><b>${title}</b><div class="chart">${(m=>rows.map(r=>
+  `<i style="height:${r[key]/m*100}%" title="${r[label]}: ${r[key]}"></i>`).join(''))(Math.max(1,...rows.map(r=>+r[key])))}</div>
+  <small>${rows[0]?.[label]||''} to ${rows.at(-1)?.[label]||''}</small></div>`;
 
-function login(){
-  $('nav').innerHTML='';
-  show(`<input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password">
-  <button onclick="signin()">Log in</button>`);
+function login(){$('nav').hidden=true;$('app').innerHTML=`<div class="box"><h1>Ameet Office</h1>
+  <input id="em" type="email" placeholder="Email"> <input id="pw" type="password" placeholder="Password"> <button class="dark" onclick="signin()">Log in</button></div>`}
+async function signin(){await run(db.auth.signInWithPassword({email:$('em').value,password:$('pw').value}));route()}
+async function route(){
+  const {data}=await db.auth.getSession();if(!data.session)return login();
+  if(!(await get(db.from('admins').select('user_id'))).length){await db.auth.signOut();return login()}
+  const page=pages.includes(location.hash.slice(1))?location.hash.slice(1):'dashboard';
+  $('nav').hidden=false;
+  $('nav').innerHTML='<span class="logo">Ameet</span>'+pages.map(p=>
+    `<button class="${p===page?'on':''}" onclick="location.hash='${p}'">${p[0].toUpperCase()+p.slice(1)}</button>`).join('')
+    +'<button onclick="db.auth.signOut().then(login)">Log out</button>';
+  cats=await get(db.from('categories').select('*').order('name'));
+  ({dashboard,products,categories,orders,reviews})[page]();
 }
-async function signin(){await run(db.auth.signInWithPassword({email:$('em').value,password:$('pw').value}));start()}
-async function start(){
-  const {data}=await db.auth.getSession(); if(!data.session)return login();
-  const a=await run(db.from('admins').select('user_id'));
-  if(!a.length){await db.auth.signOut();alert('Not an admin');return login()}
-  $('nav').innerHTML=['dash','products','orders','reviews'].map(t=>`<button onclick="${t}()">${t}</button> `).join('')
-   +'<button onclick="db.auth.signOut().then(login)">log out</button>';
-  dash();
-}
-async function dash(period='day'){
-  const [s,r,a]=await Promise.all([run(db.rpc('admin_stats')),
-    run(db.rpc('admin_report',{p_period:period})),run(db.rpc('admin_activity'))]);
-  show(Object.entries(s).map(([k,v])=>box(`${k}: <b>${Number(v).toLocaleString()}</b>`)).join('')
-  +box(['day','week','month','year'].map(p=>`<button onclick="dash('${p}')">${p}</button> `).join('')
-  +`<table><tr><th>${period} starting<th>Orders<th>Units<th>Amount</tr>${r.map(x=>
-   `<tr><td>${x.period}<td>${x.orders}<td>${x.units}<td>${money(x.amount)}</tr>`).join('')}</table>`)
-  +box('<b>Recent activity</b>'+a.map(x=>`<div>${when(x.at)} - ${esc(x.what)}</div>`).join('')));
+onhashchange=route;
+async function dashboard(){
+  const s=await get(db.rpc('admin_stats')), t=await get(db.rpc('admin_trend',{p_days:14}));
+  const r=(await get(db.rpc('admin_report',{p_period:period}))).slice().reverse();
+  $('app').innerHTML=`<h1>Dashboard</h1><div class="stats">${Object.entries(s).map(([k,v])=>
+    `<div class="box stat">${k}<b>${Number(v).toLocaleString()}</b></div>`).join('')}</div>
+  <div class="tools">${['day','week','month','year'].map(p=>`<button class="${p===period?'dark':''}" onclick="period='${p}';dashboard()">${p}</button>`).join('')}</div>
+  ${chart('Sales amount (₦)',r,'amount','period')}
+  ${table(['Starting','Orders','Units','Amount'],r.slice().reverse().map(x=>`<tr><td>${x.period}<td>${x.orders}<td>${x.units}<td>${money(x.amount)}`))}
+  <h1>Last 14 days</h1><div class="stats">${['visitors','orders','reviews','likes'].map(k=>chart(k,t,k,'day')).join('')}</div>`;
 }
 async function products(){
-  const [p,s]=await Promise.all([run(db.from('products').select('*').order('code')),run(db.rpc('admin_sold'))]);
-  items=p; editing=null;
-  const sold=Object.fromEntries(s.map(x=>[x.id,x.qty]));
-  const cats=["Kitchen Appliances","Baking and Catering","Men's Clothing","Women's Clothing","Groceries and Provisions"];
-  show(box(`<b id="title">Add product</b><input id="code" placeholder="Product ID e.g. AM-002">
-  <input id="name" placeholder="Name"><select id="category">${cats.map(c=>`<option>${c}</option>`).join('')}</select>
-  <textarea id="description" placeholder="Description"></textarea>
-  <input id="price" type="number" placeholder="Price"><input id="stock" type="number" placeholder="Units available">
-  <label>Pictures (new ones replace old)<input id="files" type="file" accept="image/*" multiple></label>
-  <button onclick="saveProduct()">Save</button>`)
-  +p.map((x,n)=>box(`<b>${esc(x.code)} ${esc(x.name)}</b><br>${money(x.price)} · ${x.stock} left ·
-  ${sold[x.id]||0} sold · ♥ ${x.likes} · ${x.in_stock&&x.stock>0?'In stock':'Out of stock'}<br>
-  <button onclick="edit(${n})">Edit</button> <button onclick="toggle(${n})">${x.in_stock?'Mark out of stock':'Mark in stock'}</button>
-  <button onclick="del(${n})">Delete</button>`)).join(''));
+  $('app').innerHTML=`<h1>Products</h1><div class="tools">
+  <input placeholder="Search name or ID" value="${esc(f.q)}" onchange="f.q=this.value;f.page=0;list()">
+  <select onchange="f.cat=this.value;f.page=0;list()"><option value="">All categories</option>${cats.map(c=>
+    `<option ${f.cat===c.name?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+  <select onchange="f.stock=this.value;f.page=0;list()"><option value="">All stock</option><option value="low">5 units or fewer</option><option value="out">Marked out of stock</option></select>
+  <button class="dark" onclick="form()">Add product</button></div><div id="list"></div>`;
+  f.stock='';list();
 }
-function edit(n){
-  editing=items[n]; $('title').textContent='Edit product';
-  ['code','name','category','description','price','stock'].forEach(k=>$(k).value=editing[k]);
-  scrollTo(0,0);
+async function list(){
+  let q=db.from('products').select('*',{count:'exact'}).order('code').range(f.page*20,f.page*20+19);
+  const t=f.q.replace(/[,()]/g,'').trim();
+  if(t)q=q.or(`name.ilike.%${t}%,code.ilike.%${t}%`);
+  if(f.cat)q=q.eq('category',f.cat);
+  if(f.stock==='low')q=q.lte('stock',5);
+  if(f.stock==='out')q=q.eq('in_stock',false);
+  const {data,count}=await run(q);items=data;
+  const sold=Object.fromEntries((await get(db.rpc('admin_sold'))).map(x=>[x.id,x.qty]));
+  $('list').innerHTML=table(['','Product','Price','Stock','Sold','Views','Likes',''],data.map((p,n)=>
+   `<tr><td><img src="${esc(p.images?.[0]||'')}" alt=""><td>${esc(p.name)}<br><small>${esc(p.code)}, ${esc(p.category)}</small>
+   <td>${money(p.price)}<td>${p.in_stock?p.stock:'Out'}<td>${sold[p.id]||0}<td>${p.views}<td>${p.likes}
+   <td><button onclick="form(${n})">Edit</button> <button onclick="toggle(${n})">${p.in_stock?'Mark out':'Mark in'}</button> <button onclick="del(${n})">Delete</button>`))
+  +`<div class="tools">${count} products ${f.page?'<button onclick="f.page--;list()">Previous</button>':''}
+  ${(f.page+1)*20<count?'<button onclick="f.page++;list()">Next</button>':''}</div>`;
+}
+function form(n){
+  editing=items[n];const p=editing||{};
+  $('dlg').innerHTML=`<h1>${editing?'Edit':'Add'} product</h1>
+  <input id="code" placeholder="Product ID e.g. AM-002"><input id="name" placeholder="Name">
+  <select id="category">${cats.map(c=>`<option>${esc(c.name)}</option>`).join('')}</select>
+  <textarea id="description" placeholder="Description"></textarea><input id="price" type="number" min="0" placeholder="Price">
+  <input id="stock" type="number" min="0" placeholder="Units available">
+  <label>Pictures (new ones replace old)<input id="files" type="file" accept="image/*" multiple></label>
+  <button class="dark" onclick="saveProduct()">Save product</button> <button onclick="$('dlg').close()">Cancel</button>`;
+  if(editing)['code','name','category','description','price','stock'].forEach(k=>$(k).value=p[k]);
+  $('dlg').showModal();
 }
 async function saveProduct(){
-  if(!$('code').value||!$('name').value||$('price').value==='')return alert('ID, name and price are required');
   const row={code:$('code').value.trim(),name:$('name').value.trim(),category:$('category').value,
     description:$('description').value,price:+$('price').value,stock:+$('stock').value};
-  const urls=[];
-  for(const f of $('files').files){
-    const path=crypto.randomUUID()+'.'+f.name.split('.').pop();
-    await run(db.storage.from('product-images').upload(path,f));
+  if(!row.code||!row.name||$('price').value==='')return alert('ID, name and price are required');
+  const files=[...$('files').files], urls=[];
+  $('dlg').close();
+  for(const x of files){
+    const path=crypto.randomUUID()+'.'+x.name.split('.').pop();
+    await run(db.storage.from('product-images').upload(path,x));
     urls.push(db.storage.from('product-images').getPublicUrl(path).data.publicUrl);
   }
   if(urls.length)row.images=urls;
-  await run(editing?db.from('products').update(row).eq('id',editing.id):db.from('products').insert(row));
-  products();
+  await run(editing?db.from('products').update(row).eq('id',editing.id):db.from('products').insert(row));list();
 }
-async function toggle(n){await run(db.from('products').update({in_stock:!items[n].in_stock}).eq('id',items[n].id));products()}
-async function del(n){if(!window.confirm('Delete this product?'))return;
-  await run(db.from('products').delete().eq('id',items[n].id));products()}
+async function toggle(n){await run(db.from('products').update({in_stock:!items[n].in_stock}).eq('id',items[n].id));list()}
+async function del(n){if(!window.confirm('Delete '+items[n].name+'?'))return;await run(db.from('products').delete().eq('id',items[n].id));list()}
+function categories(){$('app').innerHTML=`<h1>Categories</h1><div class="tools"><input id="nc" placeholder="New category">
+  <button class="dark" onclick="addCat()">Add category</button></div>`+table(['Name',''],cats.map((c,n)=>
+  `<tr><td>${esc(c.name)}<td><button onclick="renameCat(${n})">Rename</button> <button onclick="delCat(${n})">Delete</button>`))}
+async function addCat(){const name=$('nc').value.trim();if(!name)return;await run(db.from('categories').insert({name}));route()}
+async function renameCat(n){const name=window.prompt('New name',cats[n].name)?.trim();if(!name)return;
+  await run(db.from('categories').update({name}).eq('id',cats[n].id));route()}
+async function delCat(n){if(!window.confirm('Delete '+cats[n].name+'?'))return;await run(db.from('categories').delete().eq('id',cats[n].id));route()}
+const filters=(list,fn)=>`<div class="tools">${list.map(s=>`<button class="${s===status?'dark':''}" onclick="status='${s}';${fn}()">${s}</button>`).join('')}</div>`;
 async function orders(){
-  const o=await run(db.from('orders').select('*').order('id',{ascending:false}).limit(100));
-  show(o.map(x=>box(`<b>#${x.id}</b> ${money(x.total)} · ${x.status}<br>Ordered ${when(x.created_at)}
-  ${x.sold_at?'<br>Sold '+when(x.sold_at):''}<br>${x.items.map(i=>`${esc(i.code)} ${esc(i.name)} × ${i.qty}`).join('<br>')}
-  ${x.status==='pending'? `<br><button onclick="sold(${x.id})">Confirm sold</button> <button onclick="reject(${x.id})">Reject</button>`:''}`)).join('')||'No orders yet');
+  if(status==='approved')status='pending';
+  let q=db.from('orders').select('*').order('id',{ascending:false}).limit(100);
+  q=find?q.eq('id',find):q.eq('status',status);
+  const o=await get(q);
+  $('app').innerHTML=`<h1>Orders</h1>${filters(['pending','sold','rejected'],'orders')}
+  <div class="tools"><input type="number" placeholder="Find order number" value="${find}" onchange="find=this.value;orders()"></div>`
+  +table(['Order','Items','Total','Date',''],o.map(x=>`<tr><td>#${x.id}<br>${x.status}<td>${x.items.map(i=>`${esc(i.code)} ${esc(i.name)} × ${i.qty}`).join('<br>')}
+  <td>${money(x.total)}<td>${when(x.sold_at||x.created_at)}<td>${x.status==='pending'? `<button class="dark" onclick="sell(${x.id})">Confirm sold</button> <button onclick="reject(${x.id})">Reject</button>`:''}`));
 }
-async function sold(id){await run(db.rpc('mark_sold',{p_order:id}));orders()}
+async function sell(id){await run(db.rpc('mark_sold',{p_order:id}));orders()}
 async function reject(id){await run(db.from('orders').update({status:'rejected'}).eq('id',id).eq('status','pending'));orders()}
 async function reviews(){
-  const r=await run(db.from('reviews').select('*,products(name)').order('id',{ascending:false}).limit(100));
-  show(r.map(x=>box(`<b>${esc(x.name)}</b> ${'★'.repeat(x.rating)} on ${esc(x.products?.name)} (${x.status})<br>
-  ${esc(x.comment)}<br><button onclick="judge(${x.id},'approved')">Approve</button>
-  <button onclick="judge(${x.id},'rejected')">Reject</button>`)).join('')||'No reviews yet');
+  if(status==='sold')status='pending';
+  const r=await get(db.from('reviews').select('*,products(name)').eq('status',status).order('id',{ascending:false}).limit(100));
+  $('app').innerHTML=`<h1>Reviews</h1>${filters(['pending','approved','rejected'],'reviews')}`
+  +table(['Customer','Product','Review',''],r.map(x=>`<tr><td>${esc(x.name)}<td>${esc(x.products?.name)}<td>${'★'.repeat(x.rating)}<br>${esc(x.comment)}
+  <td><button onclick="judge(${x.id},'approved')">Approve</button> <button onclick="judge(${x.id},'rejected')">Reject</button>`));
 }
-async function judge(id,status){await run(db.from('reviews').update({status}).eq('id',id));reviews()}
-start();
+async function judge(id,s){await run(db.from('reviews').update({status:s}).eq('id',id));reviews()}
+route();
 </script></body></html>
