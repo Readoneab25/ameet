@@ -152,5 +152,5 @@ async function order(){
   cart=[];save();location.href=`https://wa.me/${WHATSAPP}?text=`+encodeURIComponent(m);
 }
 (async()=>{save();cats=(await busy(db.from('categories').select('name').order('id'))||[]).map(c=>c.name);
-  render();db.from('visits').insert({device_id:device}).then()})();
-</script></body></html>
+  render();if(!localStorage.staff&&!sessionStorage.v){sessionStorage.v=1;db.from('visits').insert({device_id:device}).then()}})();
+</script><script src="/ameet-extra.js"></script></body></html>
