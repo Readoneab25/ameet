@@ -196,3 +196,71 @@ grid-template-rows:repeat(5,auto) 1fr;column-gap:28px;align-content:start;max-wi
 #app>.card:has(.slides)>:not(.slides){grid-column:2}
 }
 </style>`);
+(() => {
+document.head.insertAdjacentHTML('beforeend', `<style>
+.grid{align-items:start}
+.grid .card,#app>.card:has(.slides){padding:0;border-radius:12px;position:relative}
+.grid .card .ph,.slides img.ph{width:100%;height:auto;aspect-ratio:auto;max-height:none;border-radius:0;margin:0}
+.grid .card>:not(.ph),#app>.card:has(.slides)>:not(.slides){margin-left:12px;margin-right:12px}
+.grid .card>.acts,#app>.card>.acts{margin-bottom:12px}
+.slides{align-items:flex-start}
+.card:has(.acts button.dark:disabled)::after{content:"SOLD OUT";position:absolute;top:8px;left:8px;padding:4px 10px;border-radius:99px;background:#d71921;color:#fff;font-weight:700;font-size:12px}
+.flag{display:inline-block;padding:2px 8px;border-radius:99px;font-weight:700;background:#ff9f0a;color:#000}
+.flag.bad{background:#d71921;color:#fff}
+</style>`);
+
+const flag = (el, text, bad) =>
+  el.insertAdjacentHTML('beforeend', ` <span class="flag${bad ? ' bad' : ''}">${text}</span>`);
+
+function mark() {
+  if (location.pathname.includes('ameet-office')) {
+    document.querySelectorAll('td[data-label="Stock"]:not([data-f])').forEach(td => {
+      td.dataset.f = 1;
+      const t = td.textContent.trim();
+      if (t === 'Out' || t === '0') { td.textContent = ''; flag(td, 'Out of stock', true); }
+      else if (+t <= 5) { td.textContent = ''; flag(td, t + ' left'); }
+    });
+    return;
+  }
+  document.querySelectorAll('.card .acts:not([data-f])').forEach(a => {
+    const card = a.closest('.card');
+    const code = card.getAttribute('onclick')?.split('p=')[1]?.split("'")[0]
+      || new URLSearchParams(location.search).get('p');
+    const p = Object.values(P).find(x => x.code === code);
+    if (!p) return;
+    a.dataset.f = 1;
+    if (p.in_stock && p.stock > 0 && p.stock <= 5) flag(card.querySelector('.meta'), `Only ${p.stock} left`);
+  });
+  document.querySelectorAll('p.card .meta:not([data-f])').forEach(m => {
+    m.dataset.f = 1; m.classList.add('flag');
+  });
+}
+new MutationObserver(mark).observe(document.body, { childList: true, subtree: true });
+mark();
+
+if (location.pathname.includes('ameet-office')) return;
+
+// one WhatsApp order for each different product
+window.cartView = async function () {
+  if (cart.length) keep(await busy(db.from('products').select('*').in('id', cart.map(c => c.id))));
+  const rows = cart.filter(c => P[c.id]).map(c => {
+    const p = P[c.id];
+    return `<div class="card" style="margin-bottom:10px"><b>${esc(p.name)}</b>
+    <div class="price">${money(p.price * c.qty)}</div>
+    <button onclick="qty('${c.id}',-1)">−</button> ${c.qty} <button onclick="qty('${c.id}',1)">+</button>
+    <button style="background:#146c43;color:#fff" onclick="orderOne('${c.id}')">Order on WhatsApp</button></div>`;
+  }).join('');
+  $('app').innerHTML = rows || '<p>Your cart is empty</p>';
+};
+
+window.orderOne = async function (id) {
+  const item = cart.find(c => c.id === id), p = P[id];
+  const no = await busy(db.rpc('place_order', { p_items: [item], p_device: device }));
+  if (!no) return;
+  const msg = `Hello Amtitas Global Ventures, I want to order (Order #${no}):
+${p.name} (ID ${p.code}) x${item.qty} = ${money(p.price * item.qty)}
+${location.origin}/p/${p.code}`;
+  cart = cart.filter(c => c.id !== id); save();
+  location.href = `https://wa.me/${WHATSAPP}?text=` + encodeURIComponent(msg);
+};
+})();
