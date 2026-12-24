@@ -64,3 +64,43 @@ new MutationObserver(update).observe(document.body, { childList: true, subtree: 
 addEventListener('popstate', update);
 update();
 })();
+(() => {
+document.head.insertAdjacentHTML('beforeend', `<style>
+.grid .card>.frame{margin:0}
+.nr{font-family:system-ui,sans-serif;margin-right:.3em}
+.slides .frame{flex:0 0 100%;scroll-snap-align:center;border-radius:0}
+.slides .frame img.ph{position:relative;width:100%;height:100%;max-height:none;object-fit:contain;background:none}
+@media(min-width:760px){
+#app>.card:has(.slides){grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+height:calc(100vh - 220px);min-height:380px;max-width:940px}
+#app>.card>.slides{grid-row:1;height:100%;align-self:stretch;align-items:stretch}
+.slides .frame{aspect-ratio:auto;height:100%}
+#app>.card>.info{grid-column:2;grid-row:1;display:flex;flex-direction:column;justify-content:safe center;
+text-align:center;overflow-y:auto;padding:12px 0}
+.info .acts{justify-content:center;gap:18px}
+}
+</style>`);
+
+function arrange() {
+  document.querySelectorAll('.price').forEach(el => {
+    if (!el.querySelector('.nr') && el.textContent.includes('₦'))
+      el.innerHTML = el.innerHTML.replace('₦', '<span class="nr">₦</span>');
+  });
+  document.querySelectorAll('.slides>img').forEach(img => {
+    const frame = document.createElement('div'), blur = document.createElement('i');
+    frame.className = 'frame';
+    blur.style.backgroundImage = 'url("' + img.src + '")';
+    img.before(frame);
+    frame.append(blur, img);
+  });
+  const card = document.querySelector('#app>.card:has(.slides)');
+  if (card && !card.querySelector(':scope>.info')) {
+    const info = document.createElement('div');
+    info.className = 'info';
+    info.append(...[...card.children].filter(x => !x.classList.contains('slides')));
+    card.append(info);
+  }
+}
+new MutationObserver(arrange).observe(document.body, { childList: true, subtree: true });
+arrange();
+})();
