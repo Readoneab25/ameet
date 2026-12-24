@@ -153,4 +153,4 @@ async function order(){
 }
 (async()=>{save();cats=(await busy(db.from('categories').select('name').order('id'))||[]).map(c=>c.name);
   render();if(!localStorage.staff&&!sessionStorage.v){sessionStorage.v=1;db.from('visits').insert({device_id:device}).then()}})();
-</script><script src="/ameet-extra.js"></script><script src="/ameet-more.js"></script></body></html>
+</script><script src="/ameet-extra.js"></script><script src="/ameet-more.js"></script><script src="/ameet-ui.js"></script></body></html>
