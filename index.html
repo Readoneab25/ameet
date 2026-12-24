@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Ameet</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Amtitas Global Ventures</title>
 <link href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&display=swap" rel="stylesheet">
 <style>
 :root{--red:#d71921;--line:#d6d6dc}
@@ -37,12 +37,12 @@ input,textarea,select{width:100%;margin:4px 0}
 #load b:nth-child(4){animation-delay:.3s}#load b:nth-child(5){animation-delay:.4s}
 @keyframes dot{40%{color:var(--red);transform:translateY(-14px)}}
 </style></head><body>
-<header class="bar"><button id="back" onclick="back()" aria-label="Back">‹</button><span class="logo" onclick="go('/')">Ameet</span>
-<input id="q" placeholder="Search Ameet" oninput="search()"></header>
+<header class="bar"><button id="back" onclick="back()" aria-label="Back">‹</button><span class="logo" onclick="go('/')">AGV</span>
+<input id="q" placeholder="Search AGV" oninput="search()"></header>
 <main id="app"></main>
 <footer class="bar"><button onclick="go('/')">⌂ Home</button><button class="dark" onclick="go('/?cart')">Cart <span id="n">0</span></button></footer>
 <div id="zoom" onclick="back()"><img alt=""></div>
-<div id="load" role="status" aria-label="Loading"><b>A</b><b>M</b><b>E</b><b>E</b><b>T</b></div>
+<div id="load" role="status" aria-label="Loading"><b>A</b><b>G</b><b>V</b></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const db=supabase.createClient('https://mdpbeersvlfngfbdgbby.supabase.co','sb_publishable_U0aWUuf_EtICBJE5RQSA4w_HE05fbtB');
@@ -147,7 +147,7 @@ async function cartView(){
 function qty(id,n){const c=cart.find(x=>x.id===id);c.qty+=n;cart=cart.filter(x=>x.qty>0);save();cartView()}
 async function order(){
   const no=await busy(db.rpc('place_order',{p_items:cart,p_device:device}));if(!no)return;
-  let m=`Hello Ameet, I want to order (Order #${no}):\n`;
+  let m=`Hello Amtitas Global Ventures, I want to order (Order #${no}):\n`;
   cart.forEach(c=>{const p=P[c.id];m+=`- ${p.name} (ID ${p.code}) x${c.qty}\n${location.origin}/p/${p.code}\n`});
   cart=[];save();location.href=`https://wa.me/${WHATSAPP}?text=`+encodeURIComponent(m);
 }
