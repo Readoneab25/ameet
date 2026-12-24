@@ -128,3 +128,24 @@ watch(() => {
   if (el('nav').children.length && !el('tl')) el('nav').insertAdjacentHTML('beforeend', '<button id="tl" onclick="tools()">Tools</button>');
 });
 })();
+
+// make photos smaller before upload, so pages and link previews load properly
+document.addEventListener('change', async e => {
+  const input = e.target;
+  if (input.id !== 'files') return;
+  const out = new DataTransfer();
+  for (const file of input.files) {
+    const img = await createImageBitmap(file);
+    const scale = Math.min(1, 1000 / Math.max(img.width, img.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', 0.8));
+    out.items.add(new File([blob], 'photo.jpg', { type: 'image/jpeg' }));
+  }
+  input.files = out.files;
+});
