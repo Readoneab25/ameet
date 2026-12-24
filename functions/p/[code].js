@@ -5,7 +5,7 @@ export async function onRequest({ params, env }) {
   const [p] = r.ok ? await r.json() : [];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   return new Response(`<!doctype html><meta charset="utf-8">
-<meta property="og:title" content="${esc(p?.name || 'Ameet')}">
+<meta property="og:title" content="${esc(p?.name || 'Amtitas Global Ventures')}">
 <meta property="og:description" content="${p ? '₦' + Number(p.price).toLocaleString() : ''}">
 <meta property="og:image" content="${esc(p?.images?.[0] || '')}">
 <script>location.replace('/?p=${code}')</script>`,
