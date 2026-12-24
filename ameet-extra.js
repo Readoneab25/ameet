@@ -202,3 +202,41 @@ function tidy() {
 new MutationObserver(tidy).observe(document.body, { childList: true, subtree: true });
 tidy();
 })();
+
+(() => {
+// Product ID: spaces and _ become hyphens, other symbols are removed
+document.addEventListener('input', e => {
+  if (e.target.id === 'code')
+    e.target.value = e.target.value.replace(/[\s_]+/g, '-').replace(/[^A-Za-z0-9-]/g, '');
+});
+
+const svg = d => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`)}")`;
+const check = 'M4 12l5 5L20 6', cross = 'M6 6l12 12M18 6L6 18', plus = 'M12 5v14M5 12h14',
+  pen = 'M4 20l4-1L19 8l-3-3L5 16z', bin = 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13';
+const icons = [
+  [`#nav button[onclick*="'dashboard'"]`, 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],
+  [`#nav button[onclick*="'products'"]`, 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10'],
+  [`#nav button[onclick*="'categories'"]`, 'M4 6h16M4 12h16M4 18h16'],
+  [`#nav button[onclick*="'orders'"]`, 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'],
+  [`#nav button[onclick*="'reviews'"]`, 'M12 3l3 6 6 1-4.500 4 1 6-5.500-3-5.500 3 1-6L3 10l6-1z'],
+  ['#nav button[onclick*="signOut"]', 'M10 4H4v16h6M15 8l4 4-4 4M19 12H9'],
+  ['footer button:first-child', 'M3 11l9-8 9 8M5 10v10h14V10'],
+  ['footer button:last-child', 'M5 8h14l-1 12H6zM9 8a3 3 0 016 0'],
+  ['button[onclick*="form()"]', plus], ['button[onclick^="addCat"]', plus],
+  ['button[onclick*="form("]:not([onclick*="form()"])', pen], ['button[onclick^="renameCat"]', pen],
+  ['button[onclick^="del"]', bin],
+  ['button[onclick^="sell("]', check], ['button[onclick*="approved\\')"]', check],
+  ['button[onclick^="saveProduct"]', check],
+  ['button[onclick^="reject("]', cross], ['button[onclick^="judge"][onclick*="rejected"]', cross],
+  ['button[onclick^="signin"]', 'M14 4h6v16h-6M9 8l4 4-4 4M13 12H3'],
+  ['button[onclick^="order()"]', 'M4 20l2-5a8 8 0 113 3z'],
+  ['button[onclick^="review("]', 'M3 11l18-8-8 18-2-8z']
+];
+
+document.head.insertAdjacentHTML('beforeend', `<style>${icons.map(([s, d]) =>
+  `${s}::before{content:"";display:inline-block;width:16px;height:16px;margin-right:8px;vertical-align:-3px;background:currentColor;-webkit-mask:${svg(d)} center/contain no-repeat;mask:${svg(d)} center/contain no-repeat}`).join('')}
+#nav button[onclick*="signOut"]{background:#d71921!important;color:#fff!important}</style>`);
+
+const home = document.querySelector('footer button');
+if (home) home.textContent = 'Home';
+})();
