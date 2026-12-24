@@ -147,61 +147,7 @@ function tidy() {
 new MutationObserver(tidy).observe(document.body, { childList: true, subtree: true });
 tidy();
 })();
-(() => {
-document.head.insertAdjacentHTML('beforeend', `<style>
-button,input,select,textarea{max-width:100%;min-height:42px}
-.tools,#nav{gap:10px}
-td button,.box p button{margin:4px 6px 4px 0}
-.acts{gap:6px}
-.box:has(#pw){max-width:380px;margin:8vh auto;padding:24px}
-.box:has(#pw) h1{font-size:24px;line-height:1.2}
-#em,#pw{display:block;width:100%;margin:0}
-#em{margin-bottom:14px}
-.pw{position:relative;display:block;margin-bottom:22px}
-#pw{padding-right:52px}
-#eye{position:absolute;right:4px;top:0;bottom:0;border:0;background:none;color:inherit;padding:0 10px}
-.box:has(#pw)>button{width:100%}
-@media(max-width:500px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.acts button{width:36px;height:36px;min-height:36px}}
-@media(max-width:700px){
-nav{flex-wrap:wrap;overflow:visible}
-.tools>*{flex:1 1 140px}
-table,tbody,tr,td{display:block;width:100%}
-tr:has(th){display:none}
-tr{border:1px solid #8886;border-radius:12px;padding:8px;margin-bottom:10px}
-td{border:0;padding:5px;overflow-wrap:anywhere}
-td[data-label]:not([data-label=""])::before{content:attr(data-label);display:block;font-size:11px;opacity:.6}
-dialog{max-height:90vh;padding:14px}
-dialog button{width:100%;margin:5px 0}}
-</style>`);
 
-const open = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
-const show = open + '</svg>', hide = open + '<path d="M3 3l18 18"/></svg>';
-
-function tidy() {
-  document.querySelectorAll('table').forEach(t => {
-    const heads = [...t.querySelectorAll('th')].map(h => h.textContent);
-    t.querySelectorAll('tr').forEach(r => [...r.children].forEach((d, i) => {
-      if (d.tagName === 'TD' && !d.dataset.label) d.dataset.label = heads[i] || '';
-    }));
-  });
-  const pw = document.getElementById('pw');
-  if (!pw || document.getElementById('eye')) return;
-  const wrap = document.createElement('span');
-  wrap.className = 'pw';
-  pw.before(wrap);
-  wrap.append(pw);
-  wrap.insertAdjacentHTML('beforeend', `<button type="button" id="eye" aria-label="Show password">${show}</button>`);
-  wrap.lastElementChild.onclick = e => {
-    const b = e.currentTarget, hidden = pw.type === 'password';
-    pw.type = hidden ? 'text' : 'password';
-    b.innerHTML = hidden ? hide : show;
-    b.setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
-  };
-}
-new MutationObserver(tidy).observe(document.body, { childList: true, subtree: true });
-tidy();
-})();
 
 (() => {
 // Product ID: spaces and _ become hyphens, other symbols are removed
@@ -225,7 +171,7 @@ const icons = [
   ['button[onclick*="form()"]', plus], ['button[onclick^="addCat"]', plus],
   ['button[onclick*="form("]:not([onclick*="form()"])', pen], ['button[onclick^="renameCat"]', pen],
   ['button[onclick^="del"]', bin],
-  ['button[onclick^="sell("]', check], ['button[onclick*="approved\\')"]', check],
+  ['button[onclick^="judge"][onclick*="approved"]', check],
   ['button[onclick^="saveProduct"]', check],
   ['button[onclick^="reject("]', cross], ['button[onclick^="judge"][onclick*="rejected"]', cross],
   ['button[onclick^="signin"]', 'M14 4h6v16h-6M9 8l4 4-4 4M13 12H3'],
