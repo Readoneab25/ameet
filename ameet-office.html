@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>Ameet Office</title>
+<title>Amtitas Global Ventures Office</title>
 <link href="https://fonts.googleapis.com/css2?family=Doto:wght@900&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
@@ -27,7 +27,7 @@ dialog input,dialog select,dialog textarea{width:100%;margin:4px 0}
 @keyframes p{to{color:#d71921}}
 @media(max-width:700px){nav{position:static;width:auto;flex-direction:row;overflow-x:auto}.logo{display:none}main{margin:0;padding:12px}}
 </style></head><body>
-<nav id="nav" hidden></nav><main id="app"></main><dialog id="dlg"></dialog><div id="load">AMEET</div>
+<nav id="nav" hidden></nav><main id="app"></main><dialog id="dlg"></dialog><div id="load">AGV</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const db=supabase.createClient('https://mdpbeersvlfngfbdgbby.supabase.co','sb_publishable_U0aWUuf_EtICBJE5RQSA4w_HE05fbtB');
@@ -48,7 +48,7 @@ const chart=(title,rows,key,label)=>`<div class="box"><b>${title}</b><div class=
   `<i style="height:${r[key]/m*100}%" title="${r[label]}: ${r[key]}"></i>`).join(''))(Math.max(1,...rows.map(r=>+r[key])))}</div>
   <small>${rows[0]?.[label]||''} to ${rows.at(-1)?.[label]||''}</small></div>`;
 
-function login(){$('nav').hidden=true;$('app').innerHTML=`<div class="box"><h1>Ameet Office</h1>
+function login(){$('nav').hidden=true;$('app').innerHTML=`<div class="box"><h1>Amtitas Global Ventures Office</h1>
   <input id="em" type="email" placeholder="Email"> <input id="pw" type="password" placeholder="Password"> <button class="dark" onclick="signin()">Log in</button></div>`}
 async function signin(){await run(db.auth.signInWithPassword({email:$('em').value,password:$('pw').value}));route()}
 async function route(){
@@ -56,7 +56,7 @@ async function route(){
   if(!(await get(db.from('admins').select('user_id'))).length){await db.auth.signOut();return login()}
   const page=pages.includes(location.hash.slice(1))?location.hash.slice(1):'dashboard';
   $('nav').hidden=false;
-  $('nav').innerHTML='<span class="logo">Ameet</span>'+pages.map(p=>
+  $('nav').innerHTML='<span class="logo">AGV</span>'+pages.map(p=>
     `<button class="${p===page?'on':''}" onclick="location.hash='${p}'">${p[0].toUpperCase()+p.slice(1)}</button>`).join('')
     +'<button onclick="db.auth.signOut().then(login)">Log out</button>';
   cats=await get(db.from('categories').select('*').order('name'));
