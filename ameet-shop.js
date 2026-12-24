@@ -104,3 +104,30 @@ function arrange() {
 new MutationObserver(arrange).observe(document.body, { childList: true, subtree: true });
 arrange();
 })();
+
+(() => {
+document.head.insertAdjacentHTML('beforeend', `<style>
+#app>.card>.info{padding-bottom:16px}
+@media(min-width:760px){.chips{flex-wrap:wrap;justify-content:center;overflow:visible}}
+</style>`);
+
+// share the real picture, with the link as its caption
+window.share = async (e, id) => {
+  e.stopPropagation();
+  const p = P[id], url = location.origin + '/p/' + p.code;
+  const text = p.name + ' - ' + money(p.price) + ' ' + url;
+  const viaLink = () => { location.href = 'https://wa.me/?text=' + encodeURIComponent(text); };
+  if (!navigator.share) return viaLink();
+  try {
+    let data = { text };
+    if (p.images?.[0]) {
+      const blob = await (await fetch(p.images[0])).blob();
+      const files = [new File([blob], p.code + '.jpg', { type: blob.type })];
+      if (navigator.canShare?.({ files })) data = { files, text };
+    }
+    await navigator.share(data);
+  } catch (err) {
+    if (err.name !== 'AbortError') viaLink();
+  }
+};
+})();
