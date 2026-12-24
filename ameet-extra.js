@@ -186,3 +186,13 @@ document.head.insertAdjacentHTML('beforeend', `<style>${icons.map(([s, d]) =>
 const home = document.querySelector('footer button');
 if (home) home.textContent = 'Home';
 })();
+document.head.insertAdjacentHTML('beforeend', `<style>
+.slides{min-width:0}
+.slides img.ph{aspect-ratio:1;max-height:55vh;object-fit:contain;background:#fff}
+@media(min-width:760px){
+#app>.card:has(.slides){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+grid-template-rows:repeat(5,auto) 1fr;column-gap:28px;align-content:start;max-width:900px;margin:auto}
+#app>.card>.slides{grid-column:1;grid-row:1/span 6;align-self:start}
+#app>.card:has(.slides)>:not(.slides){grid-column:2}
+}
+</style>`);
